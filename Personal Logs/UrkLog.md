@@ -7,5 +7,5 @@ will be connected to 4 AA batteries in series (6V). These will all be connected
 to a common ground, but the power lines will be separate. The BOM has been updated
 to include these battery holders.
 
-I plan to use an LED strip as a power sink for the power produced by the solar
-panel.
+A 25W 40ohm resistor will be used to draw power from the solar cell to analyze power
+output. This has been added to the BOM.

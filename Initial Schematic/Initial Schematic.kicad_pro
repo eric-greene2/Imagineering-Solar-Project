@@ -611,12 +611,42 @@
           "label": "Datasheet",
           "name": "Datasheet",
           "show": true
+        },
+        {
+          "group_by": false,
+          "label": "Sim.Type",
+          "name": "Sim.Type",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "Description",
+          "name": "Description",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "Sim.Pins",
+          "name": "Sim.Pins",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "#",
+          "name": "${ITEM_NUMBER}",
+          "show": false
+        },
+        {
+          "group_by": false,
+          "label": "Sim.Device",
+          "name": "Sim.Device",
+          "show": false
         }
       ],
       "filter_string": "",
       "group_symbols": true,
       "include_excluded_from_bom": true,
-      "name": "Default Editing",
+      "name": "",
       "sort_asc": true,
       "sort_field": "Reference"
     },
@@ -661,7 +691,7 @@
         "uuid": "32735b9c-cb57-44b4-bc94-660ec70bd392"
       }
     ],
-    "used_designators": "A1,BT1,#PWR1,D1,BT\\-PICO1-2,U1,Motor\\-Base1,M1,J1-2,S2,R1-2,RMonitor1,Solar\\-Panel1,RP2",
+    "used_designators": "A1,BT1,#PWR1-9,D1,BT\\-PICO1-2,U1,Motor\\-Base1,M1,J1-2,S2,R1-2,RMonitor1,Solar\\-Panel1,RP2",
     "variants": []
   },
   "sheets": [
