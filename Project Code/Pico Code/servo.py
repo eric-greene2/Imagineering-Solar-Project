@@ -22,10 +22,16 @@ class Servo:
         self.angle = angle
 
     def move_to(self, angle):
-        """Set a new target. The servo travels there at ``speed_dps`` as ``step`` is called."""
+        """Set a new target. The servo travels there at ``speed_dps`` as ``step`` is called.
+
+        Nothing is sent to the servo here. Until the first ``step`` (or ``jump_to``) the servo gets no
+        pulses, so the controller decides when each servo starts moving.
+        """
         self.target = angle
-        if self.angle is None:
-            self._write(angle)         # first command: we don't know where it is, go straight there
+
+    def needs_move(self):
+        """True if the servo hasn't reached its target yet (or has never been sent a position)."""
+        return self.target is not None and (self.angle is None or self.angle != self.target)
 
     def jump_to(self, angle):
         self.target = angle
@@ -33,8 +39,11 @@ class Servo:
 
     def step(self, dt_s):
         """Advance toward the target. Returns True while moving."""
-        if self.target is None or self.angle is None:
+        if self.target is None:
             return False
+        if self.angle is None:
+            self._write(self.target)   # first position ever: we don't know where it is, go straight there
+            return True
         diff = self.target - self.angle
         if diff == 0:
             return False

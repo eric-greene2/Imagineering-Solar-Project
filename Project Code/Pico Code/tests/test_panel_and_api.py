@@ -71,17 +71,33 @@ def test_other_bad_requests(rig):
     assert p.handle("POST", "/api/position", b"x" * 5000)[0] == 413
 
 
-def test_manual_position_is_clamped_and_reached_at_servo_speed(rig):
+def test_manual_position_is_clamped_and_reached_in_sequence(rig):
+    """The two servos must arrive one after the other, never at the same time."""
     r = rig()
     run_for(r, 2)
-    start = r.panel.pose()
+    start_pan, start_tilt = r.panel.pose()
     assert post(r.panel, "/api/position", {"pan": 250, "tilt": -20})[0] == 200
     assert r.panel.target() == (180.0, 0.0) and r.panel.mode == "manual"
-    run_for(r, 1)
-    moved = abs(r.panel.pose()[0] - start[0])
-    assert 0 < moved <= r.cfg.SERVO_SPEED_DPS + 0.01
-    run_for(r, 10)
-    assert r.panel.pose() == (180.0, 0.0)
+    # Override the boot-settle so the test isn't waiting 2 s of sim time for each servo's first pulse.
+    r.panel._boot_settle_ms = 0
+    r.panel._servo_wait_until = 0   # clear any wait set during run_for (the boot settle from the base servo)
+
+    # Let the servos run in 50 ms slices. At every step, at most one servo should be moving.
+    import compat
+    clock_ms = r.clock.ms
+    for _ in range(2000):    # 2000 × 50 ms = 100 s; 2×180 deg at 30 dps + settle time fits in this
+        before = r.panel.pose()
+        r.clock.advance(0.05)
+        r.panel.drive_servos(0.05, r.clock.ms)
+        after = r.panel.pose()
+        pan_moved = abs(after[0] - before[0]) > 0.01
+        tilt_moved = abs(after[1] - before[1]) > 0.01
+        assert not (pan_moved and tilt_moved), "both servos moved in the same 50 ms step"
+        if after == (180.0, 0.0):
+            break
+    else:
+        raise AssertionError("servos did not reach (180, 0) in 2000 steps; last pose: %s" % str(after))
+
     assert r.panel.status()["tracker_state"] == "manual"
 
 

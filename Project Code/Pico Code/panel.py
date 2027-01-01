@@ -77,12 +77,24 @@ class Panel:
             self.mode = "stow"
             start = sunpos.clamp_pose(s["stow_pose"][0], s["stow_pose"][1], self.cal)
             self.reason = Reason(STOWED, "stowed")
-        self.servo_base.jump_to(start[0])
-        self.servo_top.jump_to(start[1])
+        # Only one servo moves at a time (smaller current spikes on the servo battery, and the panel
+        # lies flat before it turns when going to a stow). The top (tilt) servo goes first, then the base.
+        order = getattr(cfg, "SERVO_ORDER", "top_first")
+        self._servo_order = ((self.servo_base, self.servo_top) if order == "base_first"
+                             else (self.servo_top, self.servo_base))
+        self._settle_ms = int(getattr(cfg, "SERVO_SETTLE_S", 0.5) * 1000)
+        self._boot_settle_ms = int(getattr(cfg, "SERVO_BOOT_SETTLE_S", 2.0) * 1000)
+        self._active_servo = None
+        self._servo_wait_until = 0
+        # At power-up neither servo gets a pulse yet; drive_servos starts them one after the other.
+        self.servo_base.move_to(start[0])
+        self.servo_top.move_to(start[1])
 
     # ------------------------------------------------------------- helpers
     def pose(self):
-        return (self.servo_base.angle, self.servo_top.angle)
+        """Current servo angles. Before a servo's first pulse this is where it is about to go."""
+        b, t = self.servo_base, self.servo_top
+        return (b.target if b.angle is None else b.angle, t.target if t.angle is None else t.angle)
 
     def target(self):
         return (self.servo_base.target, self.servo_top.target)
@@ -113,8 +125,48 @@ class Panel:
         return sunpos.direction_to_pose(az, el, self.cal)
 
     # ---------------------------------------------------------------- loop
-    def step(self):
-        """Run once per sample interval: read sensors and power, decide, and move the servos."""
+    def drive_servos(self, dt, now_ms):
+        """Move the servos toward their targets, ONE AT A TIME.
+
+        The first servo in ``SERVO_ORDER`` that still needs to move gets all the motion; the other one
+        holds. When a servo arrives, the next one waits ``SERVO_SETTLE_S`` so the first has physically
+        stopped. If a new command makes an earlier servo need to move while a later one is mid-way,
+        the later one stops where it is and the earlier one goes first. Call this often (main.py uses
+        every 40 ms) so the speed limit gives smooth motion. Returns the servo that moved, or None.
+        """
+        if now_ms < self._servo_wait_until:
+            return None
+        for s in self._servo_order:
+            if not s.needs_move():
+                continue
+            if self._active_servo is not None and self._active_servo is not s:
+                # switching servos: let the other one stop first
+                self._active_servo = None
+                self._servo_wait_until = now_ms + self._settle_ms
+                return None
+            first_pulse = s.angle is None
+            self._active_servo = s
+            s.step(min(dt, 0.1))             # cap the step so a late call can't make a big jump
+            if first_pulse:
+                # a servo's first position at power-up: it jumps there at full speed, so allow more time
+                self._active_servo = None
+                self._servo_wait_until = now_ms + self._boot_settle_ms
+            elif not s.needs_move():
+                self._active_servo = None
+                self._servo_wait_until = now_ms + self._settle_ms
+            return s
+        self._active_servo = None
+        return None
+
+    def servos_moving(self):
+        return self.servo_base.needs_move() or self.servo_top.needs_move()
+
+    def step(self, drive=True):
+        """Run once per sample interval: read sensors and power, decide, and set servo targets.
+
+        With ``drive=True`` (used by the PC tests) this also moves the servos for the elapsed time.
+        On the Pico, main.py passes ``drive=False`` and calls ``drive_servos`` in a faster loop.
+        """
         dt = self.clock.update()
         try:
             self.light = self.sensors.read()
@@ -144,9 +196,15 @@ class Panel:
         else:
             self.reason = Reason(STOWED, "stowed")
 
-        move_dt = min(dt, 1.0)       # after a long pause (e.g. Wi-Fi setup) don't jump; keep the speed limit
-        self.servo_base.step(move_dt)
-        self.servo_top.step(move_dt)
+        if drive:
+            # simulate the fast servo loop in 50 ms slices (after a long pause, at most 1 s of motion)
+            remaining = min(dt, 1.0)
+            t = self.clock.ms - int(round(dt * 1000))
+            while remaining > 1e-6:
+                d = min(0.05, remaining)
+                remaining -= d
+                t += int(round(d * 1000))
+                self.drive_servos(d, t)
         if self.store is not None and self.clock.seconds - self._last_pose_save >= self.cfg.SAVE_POSE_EVERY_S:
             self._save()
         return dt

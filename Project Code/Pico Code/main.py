@@ -44,14 +44,27 @@ def build_panel(store):
 
 
 async def control_loop(panel, wdt):
+    """Once per SAMPLE_INTERVAL_MS: read sensors and power, and decide where the servos should go."""
     while True:
         try:
-            panel.step()
+            panel.step(drive=False)
         except Exception as exc:
             sys.print_exception(exc)
         if wdt is not None:
             wdt.feed()
         await asyncio.sleep_ms(config.SAMPLE_INTERVAL_MS)
+
+
+async def servo_loop(panel):
+    """Every 40 ms: move the servos (one at a time) so the speed limit gives smooth motion."""
+    clock = compat.Monotonic()
+    while True:
+        try:
+            dt = clock.update()
+            panel.drive_servos(dt, clock.ms)
+        except Exception as exc:
+            sys.print_exception(exc)
+        await asyncio.sleep_ms(40 if panel.servos_moving() else 200)
 
 
 async def network_loop(panel, net):
@@ -80,6 +93,7 @@ async def run(panel, net, led):
     await server.start()
     print("ready: open http://%s/ in a browser, or enter %s in the app's Settings" % (net.ip, net.ip))
     asyncio.create_task(control_loop(panel, wdt))
+    asyncio.create_task(servo_loop(panel))
     asyncio.create_task(network_loop(panel, net))
     asyncio.create_task(heartbeat(led, net))
     while True:

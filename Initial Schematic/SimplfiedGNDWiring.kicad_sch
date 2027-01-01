@@ -2978,7 +2978,7 @@
 		(dnp no)
 		(uuid "06a8c4cc-eb19-430f-a8bf-23064b5202d7")
 		(property "Reference" "RMonitor1"
-			(at 217.932 83.566 90)
+			(at 221.234 82.296 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -2988,7 +2988,7 @@
 			)
 		)
 		(property "Value" "25W, 40Ω"
-			(at 219.964 83.82 90)
+			(at 221.234 84.582 0)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects
@@ -4150,7 +4150,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 189.738 58.42 90)
+			(at 189.738 58.166 90)
 			(show_name no)
 			(do_not_autoplace no)
 			(effects

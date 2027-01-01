@@ -63,7 +63,9 @@ def test_servo_first_command_goes_straight_there_and_trim_clamps():
     pwm = FakePWM()
     s = Servo(pwm, trim_deg=5)
     s.move_to(178)
-    assert s.angle == 178
+    assert s.angle is None and pwm.duty is None and s.needs_move()   # no pulse until the controller steps it
+    s.step(0.04)
+    assert s.angle == 178 and not s.needs_move()
     assert pwm.duty == int(2500 * 50 * 65535 / 1e6)       # 178 + 5 trim clamps to 180
 
 

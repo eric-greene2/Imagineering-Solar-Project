@@ -37,6 +37,11 @@ SERVO_MAX_US = 2500      # If a servo buzzes at an end stop, narrow this range (
 SERVO_SPEED_DPS = 30     # how fast the panel moves (degrees per second). Slower = gentler on the batteries.
 SERVO_BASE_TRIM_DEG = 0.0    # small corrections if a horn is mounted a few degrees off
 SERVO_TOP_TRIM_DEG = 0.0
+# Only one servo moves at a time. "top_first" tilts the panel first, then turns the base; going to a
+# stow, that lays the panel flat before it rotates. Use "base_first" to swap the order.
+SERVO_ORDER = "top_first"
+SERVO_SETTLE_S = 0.5         # pause after one servo arrives before the other starts
+SERVO_BOOT_SETTLE_S = 2.0    # at power-up each servo jumps to its saved position; wait this long between them
 
 # --------------------------------------------------------- light sensors
 LDR_SAMPLES = 16         # ADC readings averaged per sample
